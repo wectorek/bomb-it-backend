@@ -36,17 +36,8 @@ export function cleanNick(nick) {
   return trimmed || "Ty";
 }
 
-export function cleanChat(text) {
-  if (typeof text !== "string") {
-    return "";
-  }
-  const trimmed = text.replace(/[\r\n]+/g, " ").trim().slice(0, 80);
-  return trimmed;
-}
-
 function roomExtras(room) {
   return {
-    chat: room.chat ?? [],
     sessionWins: room.sessionWins ?? {},
     sessionScores: room.sessionScores ?? {},
   };
@@ -183,7 +174,7 @@ function broadcast(room, now) {
           now,
           roomExtras: extras,
         })
-      : { ...lobbySnapshot(room, conn.you, now), chat: extras.chat };
+      : lobbySnapshot(room, conn.you, now);
     send(conn, {
       type: "state",
       ...body,
@@ -445,7 +436,6 @@ function onCreate(conn, message, now) {
     timer: null,
     expire: null,
     round: 0,
-    chat: [],
     sessionWins: {},
     sessionScores: {},
   };
@@ -563,31 +553,6 @@ function onInput(conn, message) {
   noteInput(conn, message);
 }
 
-function onChat(conn, message, now) {
-  const room = conn.room;
-  if (!room || !conn.you) {
-    return;
-  }
-  const text = cleanChat(message.text);
-  if (!text) {
-    return;
-  }
-  const actor =
-    room.state?.actors?.find((item) => item.id === conn.you) ??
-    room.seats.find((item) => item.id === conn.you);
-  room.chat = room.chat ?? [];
-  room.chat.push({
-    id: `${now}-${room.chat.length}`,
-    from: conn.you,
-    name: actor?.name ?? cleanNick(message.nick),
-    text,
-  });
-  if (room.chat.length > 8) {
-    room.chat = room.chat.slice(-8);
-  }
-  broadcast(room, now);
-}
-
 function onLeave(conn, now) {
   leave(conn, now);
   try {
@@ -617,8 +582,6 @@ function handleMessage(conn, message, now) {
     onRestart(conn, now);
   } else if (message.type === "leave") {
     onLeave(conn, now);
-  } else if (message.type === "chat") {
-    onChat(conn, message, now);
   }
 }
 

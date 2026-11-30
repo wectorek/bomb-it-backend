@@ -31,22 +31,17 @@ assert.deepEqual(
 );
 assert.equal(isFrozen(live, live.countdownUntil), false);
 
-const hill = freezeBots(
-  createMatch({
-    seed: 9,
-    now: 0,
-    humans: [{ id: "p1", name: "Ty", color: "blue" }],
-    fillBots: false,
-    settings: { mode: "hill", hillPoints: 2 },
-  }),
-);
-const center = hill.hillCells[0];
-getActor(hill.actors, "p1").position = { ...center };
-const hillMid = step(hill, [], 2000);
-assert.ok(
-  (getActor(hillMid.actors, "p1").score ?? 0) >= 1,
-  "hill nalicza punkty",
-);
+const forced = createMatch({
+  seed: 9,
+  now: 0,
+  humans: [{ id: "p1", name: "Ty", color: "blue" }],
+  fillBots: false,
+  settings: { mode: "hill", playerSpeed: 1.8, botDifficulty: "hard" },
+});
+assert.equal(forced.settings.mode, "classic", "zostaje tylko tryb klasyczny");
+assert.equal(forced.modeEffective, "classic");
+assert.equal(forced.settings.playerSpeed, 1);
+assert.equal(forced.settings.botDifficulty, "normal");
 
 const quiet = freezeBots(
   createMatch({
@@ -129,6 +124,14 @@ const during = snapshot(warned, { roomId: "t", you: "p1", now: 9500 });
 assert.ok(
   (during.bombs[0].previewCells ?? []).length > 0,
   "przed wybuchem widać ostrzeżenie",
+);
+const quietWarning = snapshot(
+  { ...warned, settings: { ...warned.settings, bombWarning: false } },
+  { roomId: "t", you: "p1", now: 9500 },
+);
+assert.ok(
+  quietWarning.bombs.every((bomb) => !bomb.previewCells?.length),
+  "wyłączone ostrzeżenie nie rysuje zasięgu",
 );
 warned.status = "ended";
 const afterRound = snapshot(warned, { roomId: "t", you: "p1", now: 9500 });

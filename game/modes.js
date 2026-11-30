@@ -7,16 +7,7 @@ const BOMB_PREVIEW_MS = 700;
 
 export { COUNTDOWN_MS, BOMB_PREVIEW_MS };
 
-export function effectiveMode(mode, actorCount) {
-  if (mode === "teams" && actorCount >= 4) {
-    return "teams";
-  }
-  if (mode === "hill") {
-    return mode;
-  }
-  if (mode === "teams") {
-    return "classic";
-  }
+export function effectiveMode() {
   return "classic";
 }
 

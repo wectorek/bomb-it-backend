@@ -11,7 +11,8 @@ export const BOT_COLORS = ["red", "green", "purple"];
 export const SEAT_COLORS = ["blue", "red", "green", "purple"];
 export const GAME_TICK_MS = 50;
 
-export const BONUS_WALL_CHANCE = 0.4;
+// Ułamek niszczalnych bloków, z których wypada bonus.
+export const BONUS_WALL_CHANCE = 0.1;
 export const SOLID_WALL_CHANCE = 0.22;
 export const HEDGE_WALL_CHANCE = 0.34;
 export const HEDGE_REGROW_MS = 8000;

@@ -51,6 +51,7 @@ function bombView(bomb, state, now) {
   };
   if (
     state.status === "playing" &&
+    state.settings?.bombWarning !== false &&
     !bomb.airborne &&
     typeof bomb.explodeAt === "number" &&
     bomb.explodeAt - now < BOMB_PREVIEW_MS &&
@@ -130,7 +131,6 @@ export function snapshot(state, { roomId, you, now, roomExtras = null } = {}) {
       text: toast.text,
       until: toast.until,
     })),
-    chat: roomExtras?.chat ?? [],
     sessionWins: roomExtras?.sessionWins ?? null,
     sessionScores: roomExtras?.sessionScores ?? null,
   };
