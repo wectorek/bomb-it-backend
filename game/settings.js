@@ -5,6 +5,8 @@ import {
   RANGE_BONUS,
   SLOW_MULTIPLIER,
   SPEED_MULTIPLIER,
+  BOMB_RANGE,
+  BOMB_TIMER_MS,
 } from "./config.js";
 
 export const BONUS_IDS = [
@@ -23,6 +25,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   finaleAfterSec: 0,
   finaleOnDuel: false,
   bombWarning: true,
+  bombBlast: "cross",
+  bombRange: 2,
+  bombFuseSec: 3,
   mode: "classic",
   botDifficulty: "normal",
   zoneCellSec: 20,
@@ -79,6 +84,11 @@ export function normalizeSettings(raw) {
     finaleAfterSec,
     finaleOnDuel,
     bombWarning: input.bombWarning !== false,
+    bombBlast: input.bombBlast === "bomb" ? "bomb" : "cross",
+    bombRange: Math.round(num(input.bombRange, d.bombRange ?? BOMB_RANGE, 1, 8)),
+    bombFuseSec: Math.round(
+      num(input.bombFuseSec, d.bombFuseSec ?? BOMB_TIMER_MS / 1000, 1, 10),
+    ),
     mode: "classic",
     botDifficulty: d.botDifficulty,
     zoneCellSec: d.zoneCellSec,

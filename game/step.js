@@ -86,10 +86,11 @@ function plantBomb(state, actor, now) {
     owner: actor.id,
     range: rangeFor(actor, now, state.settings),
     kind: "bomb",
+    shape: state.settings?.bombBlast === "bomb" ? "bomb" : "cross",
     airborne: false,
     from: null,
     landAt: null,
-    explodeAt: now + BOMB_TIMER_MS,
+    explodeAt: now + (state.settings?.bombFuseSec ?? BOMB_TIMER_MS / 1000) * 1000,
   });
   return true;
 }
@@ -227,6 +228,7 @@ function applyBot(state, actorId, now, random) {
       drops: state.drops ?? [],
       mess: state.mess ?? [],
       zoneHalf: half,
+      blastShape: state.settings?.bombBlast === "bomb" ? "bomb" : "cross",
       now,
     },
     random,
@@ -286,7 +288,7 @@ function explodeOne(state, bomb, random) {
     range: bomb.range,
     now: at,
     owner: bomb.owner,
-    shape: state.finale ? "square" : "cross",
+    shape: state.finale ? "square" : bomb.shape === "bomb" ? "bomb" : "cross",
   });
 
   const kept = survivingBonuses(state.bonuses, outcome.cells);

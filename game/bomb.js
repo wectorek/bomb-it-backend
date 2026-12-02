@@ -102,6 +102,33 @@ export function getExplosionCells(
   range = BOMB_RANGE,
   shape = "cross",
 ) {
+  if (shape === "bomb") {
+    const cells = [];
+    for (let dr = -range; dr <= range; dr += 1) {
+      for (let dc = -range; dc <= range; dc += 1) {
+        const cell = {
+          row: origin.row + dr,
+          col: origin.col + dc,
+        };
+        if (
+          cell.row < 0 ||
+          cell.col < 0 ||
+          cell.row >= BOARD_SIZE ||
+          cell.col >= BOARD_SIZE
+        ) {
+          continue;
+        }
+        if (renderBorder(cell.row, cell.col, borders)) {
+          continue;
+        }
+        if (wallAt(cell.row, cell.col, walls)?.type === "solid") {
+          continue;
+        }
+        cells.push(cell);
+      }
+    }
+    return cells;
+  }
   if (shape === "square") {
     const dr = renderBorder(origin.row + 1, origin.col, borders) ? -1 : 1;
     const dc = renderBorder(origin.row, origin.col + 1, borders) ? -1 : 1;

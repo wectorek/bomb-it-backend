@@ -271,10 +271,11 @@ export function damageFor(actor, now) {
 }
 
 export function rangeFor(actor, now, settings = DEFAULT_SETTINGS) {
+  const base = settings.bombRange ?? BOMB_RANGE;
   if (hasEffect(actor, "range", now)) {
-    return BOMB_RANGE + settings.rangeBonus;
+    return base + settings.rangeBonus;
   }
-  return BOMB_RANGE;
+  return base;
 }
 
 export function collectBonuses(

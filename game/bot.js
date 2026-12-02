@@ -179,11 +179,12 @@ function canEscapeBlast(
   owner,
   range = BOMB_RANGE,
   start = origin,
+  shape = "cross",
 ) {
   const planted = { row: origin.row, col: origin.col, owner, range };
   const bombsForMove = [...bombs, planted];
   const danger = new Set(
-    getExplosionCells(origin, walls, borders, range).map(
+    getExplosionCells(origin, walls, borders, range, shape).map(
       (cell) => `${cell.row},${cell.col}`,
     ),
   );
@@ -281,6 +282,7 @@ export function nextBotTurn(
       owner,
       BOMB_RANGE,
       position,
+      "cross",
     );
   const canPlantBomb =
     engaged &&
@@ -289,7 +291,16 @@ export function nextBotTurn(
     feetFree &&
     canLeave &&
     (!hasGrenade || !grenadeTarget) &&
-    canEscapeBlast(position, walls, borders, bombs, owner, range);
+    canEscapeBlast(
+      position,
+      walls,
+      borders,
+      bombs,
+      owner,
+      range,
+      position,
+      options.blastShape === "bomb" ? "bomb" : "cross",
+    );
 
   const grenadeCell = canThrow ? grenadeTarget : null;
   const plantedCell = canPlantBomb
@@ -311,7 +322,13 @@ export function nextBotTurn(
   const threats = bombsForMove.filter((bomb) =>
     isInExplosion(
       position,
-      getExplosionCells(bomb, walls, borders, bomb.range ?? BOMB_RANGE),
+      getExplosionCells(
+        bomb,
+        walls,
+        borders,
+        bomb.range ?? BOMB_RANGE,
+        bomb.shape === "bomb" ? "bomb" : "cross",
+      ),
     ),
   );
   const turn = {

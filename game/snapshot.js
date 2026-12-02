@@ -57,7 +57,11 @@ function bombView(bomb, state, now) {
     bomb.explodeAt - now < BOMB_PREVIEW_MS &&
     bomb.explodeAt > now
   ) {
-    const shape = state.finale ? "square" : "cross";
+    const shape = state.finale
+      ? "square"
+      : bomb.shape === "bomb"
+        ? "bomb"
+        : "cross";
     view.previewCells = getExplosionCells(
       bomb,
       state.walls,
