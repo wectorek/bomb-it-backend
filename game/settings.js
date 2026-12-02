@@ -27,7 +27,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   bombWarning: true,
   bombBlast: "cross",
   bombRange: 2,
-  bombFuseSec: 3,
+  bombFuseSec: 1,
+  bombCapacity: 1,
   mode: "classic",
   botDifficulty: "normal",
   zoneCellSec: 20,
@@ -89,6 +90,7 @@ export function normalizeSettings(raw) {
     bombFuseSec: Math.round(
       num(input.bombFuseSec, d.bombFuseSec ?? BOMB_TIMER_MS / 1000, 1, 10),
     ),
+    bombCapacity: Math.round(num(input.bombCapacity, d.bombCapacity ?? 1, 1, 5)),
     mode: "classic",
     botDifficulty: d.botDifficulty,
     zoneCellSec: d.zoneCellSec,

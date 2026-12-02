@@ -36,6 +36,14 @@ export function ownsBomb(bombs, owner) {
   return Array.isArray(bombs) && bombs.some((bomb) => bomb.owner === owner);
 }
 
+export function plantedBombCount(bombs, owner) {
+  if (!Array.isArray(bombs)) {
+    return 0;
+  }
+  return bombs.filter((bomb) => bomb.owner === owner && bomb.kind !== "grenade")
+    .length;
+}
+
 export function isInExplosion(position, explosionCells) {
   if (!position) {
     return false;

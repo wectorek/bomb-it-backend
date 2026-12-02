@@ -267,6 +267,13 @@ export function nextBotTurn(
   }, Infinity);
   const engaged = nearestOther <= BOT_ENGAGE_DISTANCE;
   const hasOwnBomb = bombs.some((bomb) => bomb.owner === owner);
+  const capacity = Math.min(
+    5,
+    Math.max(1, Math.round(Number(options.bombCapacity)) || 1),
+  );
+  const atBombCapacity =
+    bombs.filter((bomb) => bomb.owner === owner && bomb.kind !== "grenade")
+      .length >= capacity;
   const canLeave = getOpenDirections(position, walls, borders, bombs).length > 0;
   const feetFree = !isBombAt(position, bombs);
   const canThrow =
@@ -287,7 +294,7 @@ export function nextBotTurn(
   const canPlantBomb =
     engaged &&
     !canThrow &&
-    !hasOwnBomb &&
+    !atBombCapacity &&
     feetFree &&
     canLeave &&
     (!hasGrenade || !grenadeTarget) &&

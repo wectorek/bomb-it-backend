@@ -15,7 +15,13 @@ import {
   survivingBonuses,
 } from "./bonus.js";
 import { damageFor } from "./bonus.js";
-import { resolveExplosionOutcome, getGrenadeTarget, isBombAt, ownsBomb } from "./bomb.js";
+import {
+  resolveExplosionOutcome,
+  getGrenadeTarget,
+  isBombAt,
+  ownsBomb,
+  plantedBombCount,
+} from "./bomb.js";
 import { nextBotTurn } from "./bot.js";
 import {
   BOMB_RANGE,
@@ -72,8 +78,19 @@ function cellBlocked(state, row, col) {
   return state.walls.some((wall) => wall.row === row && wall.col === col);
 }
 
+function bombCapacity(settings) {
+  const n = Number(settings?.bombCapacity);
+  if (!Number.isFinite(n)) {
+    return 1;
+  }
+  return Math.min(5, Math.max(1, Math.round(n)));
+}
+
 function plantBomb(state, actor, now) {
-  if (!actor.position || ownsBomb(state.bombs, actor.id)) {
+  if (!actor.position) {
+    return false;
+  }
+  if (plantedBombCount(state.bombs, actor.id) >= bombCapacity(state.settings)) {
     return false;
   }
   if (isBombAt(actor.position, state.bombs)) {
@@ -229,6 +246,7 @@ function applyBot(state, actorId, now, random) {
       mess: state.mess ?? [],
       zoneHalf: half,
       blastShape: state.settings?.bombBlast === "bomb" ? "bomb" : "cross",
+      bombCapacity: state.settings?.bombCapacity ?? 1,
       now,
     },
     random,

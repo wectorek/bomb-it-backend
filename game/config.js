@@ -1,4 +1,4 @@
-export const BOMB_TIMER_MS = 3000;
+export const BOMB_TIMER_MS = 1000;
 export const BOMB_RANGE = 2;
 export const EXPLOSION_DURATION_MS = 400;
 export const STARTING_LIVES = 3;
