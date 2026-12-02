@@ -1,7 +1,9 @@
+import { execFile } from "node:child_process";
 import { randomInt } from "node:crypto";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { WebSocketServer, WebSocket } from "ws";
 import { initialStats } from "./game/actors.js";
 import { createMatch } from "./game/createMatch.js";
@@ -21,6 +23,96 @@ import { unitDirection } from "./game/playerMovement.js";
 
 export const DEFAULT_HOST = "0.0.0.0";
 export const DEFAULT_PORT = 8787;
+
+const execFileAsync = promisify(execFile);
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function listenerPids(port) {
+  if (process.platform === "win32") {
+    const { stdout } = await execFileAsync("netstat", ["-ano", "-p", "tcp"], {
+      windowsHide: true,
+    });
+    const pids = new Set();
+    for (const line of stdout.split(/\r?\n/)) {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length < 5 || parts[0] !== "TCP" || parts[3] !== "LISTENING") {
+        continue;
+      }
+      const local = parts[1];
+      const localPort = Number(local.slice(local.lastIndexOf(":") + 1));
+      if (localPort === port) {
+        pids.add(Number(parts[4]));
+      }
+    }
+    return [...pids].filter((pid) => pid > 0 && pid !== process.pid);
+  }
+
+  try {
+    const { stdout } = await execFileAsync("lsof", [
+      "-nP",
+      `-iTCP:${port}`,
+      "-sTCP:LISTEN",
+      "-t",
+    ]);
+    return stdout
+      .split(/\s+/)
+      .map(Number)
+      .filter((pid) => pid > 0 && pid !== process.pid);
+  } catch {
+    return [];
+  }
+}
+
+async function commandLine(pid) {
+  if (process.platform === "win32") {
+    const { stdout } = await execFileAsync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-Command",
+        `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`,
+      ],
+      { windowsHide: true },
+    );
+    return stdout;
+  }
+  const { stdout } = await execFileAsync("ps", ["-p", String(pid), "-o", "args="]);
+  return stdout;
+}
+
+function isThisServer(command) {
+  return /node(?:\.exe)?/i.test(command) && /server\.js/.test(command);
+}
+
+async function stopPreviousServer(port) {
+  const pids = await listenerPids(port);
+  let stopped = false;
+  for (const pid of pids) {
+    let command = "";
+    try {
+      command = await commandLine(pid);
+    } catch {
+      continue;
+    }
+    if (!isThisServer(command)) {
+      continue;
+    }
+    if (process.platform === "win32") {
+      await execFileAsync("taskkill", ["/PID", String(pid), "/F"], { windowsHide: true });
+    } else {
+      process.kill(pid, "SIGTERM");
+    }
+    console.log(`Zatrzymano poprzedni serwer (pid ${pid}) na porcie ${port}`);
+    stopped = true;
+  }
+  if (stopped) {
+    await sleep(300);
+  }
+  return stopped;
+}
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const EMPTY_ENDED_MS = 30_000;
@@ -585,7 +677,7 @@ function handleMessage(conn, message, now) {
   }
 }
 
-export function startServer({
+export async function startServer({
   port = DEFAULT_PORT,
   host = DEFAULT_HOST,
   silent = false,
@@ -600,6 +692,10 @@ export function startServer({
     response.end();
   });
   const wss = new WebSocketServer({ server: httpServer });
+
+  wss.on("error", () => {
+    // Błąd nasłuchu obsługuje httpServer.
+  });
 
   wss.on("connection", (ws) => {
     const conn = {
@@ -622,9 +718,13 @@ export function startServer({
     ws.on("close", () => leave(conn, Date.now()));
   });
 
+  await stopPreviousServer(port);
+
   return new Promise((resolve, reject) => {
-    httpServer.once("error", reject);
+    const onError = (error) => reject(error);
+    httpServer.once("error", onError);
     httpServer.listen(port, host, () => {
+      httpServer.off("error", onError);
       const address = httpServer.address();
       const actualPort = typeof address === "object" && address ? address.port : port;
       if (!silent) {
