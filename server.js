@@ -115,6 +115,24 @@ async function stopPreviousServer(port) {
 }
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const recentLogs = [];
+let logToConsole = true;
+
+function serverLog(event, fields = {}) {
+  const entry = { t: new Date().toISOString(), event, ...fields };
+  recentLogs.push(entry);
+  if (recentLogs.length > 50) {
+    recentLogs.shift();
+  }
+  if (!logToConsole) {
+    return;
+  }
+  const extra = Object.entries(fields)
+    .filter(([, value]) => value != null && value !== "")
+    .map(([key, value]) => `${key}=${value}`)
+    .join(" ");
+  console.log(`[bomb-it] ${entry.t} ${event}${extra ? ` ${extra}` : ""}`);
+}
 const EMPTY_ENDED_MS = 30_000;
 const EMPTY_PLAYING_MS = 10 * 60_000;
 
@@ -656,7 +674,15 @@ function onLeave(conn, now) {
 
 function handleMessage(conn, message, now) {
   if (!message || typeof message !== "object") {
+    serverLog("ws-bad", { you: conn.you });
     return;
+  }
+  if (message.type !== "input") {
+    serverLog("ws-message", {
+      type: message.type ?? "?",
+      you: conn.you,
+      room: conn.room?.id,
+    });
   }
   if (message.type === "create") {
     onCreate(conn, message, now);
@@ -682,13 +708,25 @@ export async function startServer({
   host = DEFAULT_HOST,
   silent = false,
 } = {}) {
+  logToConsole = !silent;
   const httpServer = http.createServer((request, response) => {
-    if (request.method === "GET" && (request.url === "/" || request.url === "/health")) {
-      response.writeHead(200, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ ok: true }));
+    const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+    if (request.method === "GET" && (pathname === "/" || pathname === "/health")) {
+      response.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "no-store",
+      });
+      response.end(
+        JSON.stringify({
+          ok: true,
+          time: Date.now(),
+          logs: recentLogs,
+        }),
+      );
       return;
     }
-    response.writeHead(404);
+    response.writeHead(404, { "Access-Control-Allow-Origin": "*" });
     response.end();
   });
   const wss = new WebSocketServer({ server: httpServer });
@@ -697,7 +735,7 @@ export async function startServer({
     // Błąd nasłuchu obsługuje httpServer.
   });
 
-  wss.on("connection", (ws) => {
+  wss.on("connection", (ws, request) => {
     const conn = {
       ws,
       room: null,
@@ -706,16 +744,21 @@ export async function startServer({
       direction: null,
       pendingAction: null,
     };
+    serverLog("ws-open", { ip: request.socket?.remoteAddress });
     ws.on("message", (raw) => {
       let message;
       try {
         message = JSON.parse(String(raw));
       } catch {
+        serverLog("ws-bad", { reason: "json" });
         return;
       }
       handleMessage(conn, message, Date.now());
     });
-    ws.on("close", () => leave(conn, Date.now()));
+    ws.on("close", () => {
+      serverLog("ws-close", { you: conn.you, room: conn.room?.id });
+      leave(conn, Date.now());
+    });
   });
 
   await stopPreviousServer(port);
@@ -727,9 +770,7 @@ export async function startServer({
       httpServer.off("error", onError);
       const address = httpServer.address();
       const actualPort = typeof address === "object" && address ? address.port : port;
-      if (!silent) {
-        console.log(`bomb-it nasłuchuje na ws://${host}:${actualPort}`);
-      }
+      serverLog("listen", { host, port: actualPort });
       resolve({
         host,
         port: actualPort,
