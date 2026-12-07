@@ -135,6 +135,7 @@ function serverLog(event, fields = {}) {
 }
 const EMPTY_ENDED_MS = 30_000;
 const EMPTY_PLAYING_MS = 10 * 60_000;
+const REJOIN_GRACE_MS = 25_000;
 
 const rooms = new Map();
 
@@ -192,6 +193,72 @@ function send(conn, payload) {
   conn.ws.send(JSON.stringify(payload));
 }
 
+function makeToken() {
+  let token = "";
+  for (let index = 0; index < 24; index += 1) {
+    token += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  }
+  return token;
+}
+
+function clearAway(seat) {
+  if (!seat) {
+    return;
+  }
+  if (seat.awayTimer) {
+    clearTimeout(seat.awayTimer);
+    seat.awayTimer = null;
+  }
+  seat.awayUntil = null;
+}
+
+function holdSeat(room, id, now) {
+  const seat = room.seats.find((item) => item.id === id);
+  if (!seat) {
+    return;
+  }
+  seat.awayUntil = now + REJOIN_GRACE_MS;
+  if (seat.awayTimer) {
+    clearTimeout(seat.awayTimer);
+  }
+  seat.awayTimer = setTimeout(() => {
+    seat.awayTimer = null;
+    if (!seat.awayUntil || Date.now() < seat.awayUntil) {
+      return;
+    }
+    if (rooms.get(room.code) !== room) {
+      return;
+    }
+    if (room.conns.some((conn) => conn.you === id)) {
+      return;
+    }
+    dropPlayer(room, id);
+    if (rooms.get(room.code) !== room) {
+      return;
+    }
+    if (room.conns.length === 0) {
+      scheduleExpiry(room);
+    } else {
+      broadcast(room, Date.now());
+    }
+  }, REJOIN_GRACE_MS);
+}
+
+function withAway(body, room) {
+  const awayIds = new Set(
+    room.seats.filter((seat) => seat.awayUntil).map((seat) => seat.id),
+  );
+  if (awayIds.size === 0) {
+    return body;
+  }
+  return {
+    ...body,
+    actors: body.actors.map((actor) =>
+      awayIds.has(actor.id) ? { ...actor, away: true } : actor,
+    ),
+  };
+}
+
 function makeCode() {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     let code = "";
@@ -217,6 +284,9 @@ function destroyRoom(room) {
   if (room.expire) {
     clearTimeout(room.expire);
     room.expire = null;
+  }
+  for (const seat of room.seats) {
+    clearAway(seat);
   }
   for (const conn of [...room.conns]) {
     send(conn, { type: "bye" });
@@ -287,7 +357,7 @@ function broadcast(room, now) {
       : lobbySnapshot(room, conn.you, now);
     send(conn, {
       type: "state",
-      ...body,
+      ...withAway(body, room),
       host: room.hostId,
       ready: [...room.ready],
       fillBots: room.fillBots === true,
@@ -405,6 +475,9 @@ function addHuman(room, name, wanted) {
     id: `p${room.nextSeat}`,
     name,
     color,
+    token: makeToken(),
+    awayUntil: null,
+    awayTimer: null,
   };
   room.nextSeat += 1;
   room.seats.push(seat);
@@ -421,9 +494,12 @@ function humansOf(room) {
 }
 
 function claimYou(room, nick) {
-  const people = humansOf(room);
+  const away = new Set(
+    room.seats.filter((seat) => seat.awayUntil).map((seat) => seat.id),
+  );
+  const people = humansOf(room).filter((person) => !away.has(person.id));
   if (room.state) {
-    if (people.length === 1) {
+    if (people.length === 1 && away.size === 0) {
       return people[0].id;
     }
     return people.find((person) => person.name === nick)?.id ?? null;
@@ -438,6 +514,7 @@ function claimYou(room, nick) {
 // Gracz, który wyszedł, znika z pokoju i z planszy. Host przechodzi na losowego gracza.
 function dropPlayer(room, id) {
   const hadHumans = room.seats.length;
+  clearAway(room.seats.find((seat) => seat.id === id));
   room.seats = room.seats.filter((seat) => seat.id !== id);
   room.ready.delete(id);
   if (room.state) {
@@ -467,11 +544,15 @@ function dropPlayer(room, id) {
   }
 }
 
-function removeConn(room, conn) {
+function removeConn(room, conn, now, mode = "drop") {
   room.conns = room.conns.filter((item) => item !== conn);
   const stillThere = room.conns.some((item) => item.you === conn.you);
   if (!stillThere && conn.you) {
-    dropPlayer(room, conn.you);
+    if (mode === "hold") {
+      holdSeat(room, conn.you, now);
+    } else {
+      dropPlayer(room, conn.you);
+    }
   }
   if (room.conns.length === 0) {
     scheduleExpiry(room);
@@ -480,13 +561,14 @@ function removeConn(room, conn) {
 
 function bind(room, conn, you) {
   if (conn.room && conn.room !== room) {
-    removeConn(conn.room, conn);
+    removeConn(conn.room, conn, Date.now(), "drop");
   }
   conn.room = room;
   conn.you = you;
   conn.direction = null;
   conn.pendingAction = null;
   conn.lastSeq = 0;
+  clearAway(room.seats.find((seat) => seat.id === you));
   if (!room.conns.includes(conn)) {
     room.conns.push(conn);
   }
@@ -497,21 +579,23 @@ function bind(room, conn, you) {
 }
 
 function welcome(conn) {
+  const seat = conn.room.seats.find((item) => item.id === conn.you);
   send(conn, {
     type: "welcome",
     roomId: conn.room.code,
     code: conn.room.code,
     you: conn.you,
+    token: seat?.token ?? null,
   });
 }
 
-function leave(conn, now) {
+function leave(conn, now, mode = "drop") {
   const room = conn.room;
   if (!room) {
     return;
   }
   const you = conn.you;
-  removeConn(room, conn);
+  removeConn(room, conn, now, mode);
   conn.room = null;
   conn.you = null;
   conn.direction = null;
@@ -567,6 +651,19 @@ function onJoin(conn, message, now) {
   const room = rooms.get(code);
   if (!room) {
     send(conn, { type: "error", message: "Nie ma takiego pokoju." });
+    return;
+  }
+  const token = typeof message.token === "string" ? message.token : "";
+  if (token) {
+    const seat = room.seats.find((item) => item.token === token);
+    if (!seat) {
+      send(conn, { type: "error", message: "Twoje miejsce w tym pokoju wygasło." });
+      return;
+    }
+    leave(conn, now, "drop");
+    bind(room, conn, seat.id);
+    welcome(conn);
+    broadcast(room, now);
     return;
   }
   const you = claimYou(room, cleanNick(message.nick));
@@ -663,6 +760,35 @@ function onInput(conn, message) {
   noteInput(conn, message);
 }
 
+function onKick(conn, message, now) {
+  const room = conn.room;
+  if (!room || !isHost(conn) || !betweenRounds(room)) {
+    return;
+  }
+  const id = typeof message.id === "string" ? message.id : "";
+  if (!id || id === conn.you || !room.seats.some((seat) => seat.id === id)) {
+    return;
+  }
+  const targets = room.conns.filter((item) => item.you === id);
+  room.conns = room.conns.filter((item) => item.you !== id);
+  dropPlayer(room, id);
+  for (const target of targets) {
+    send(target, { type: "error", message: "Gospodarz usunął cię z pokoju." });
+    target.room = null;
+    target.you = null;
+    target.direction = null;
+    target.pendingAction = null;
+    try {
+      target.ws.close();
+    } catch {
+      // Już zamknięte.
+    }
+  }
+  if (rooms.get(room.code) === room) {
+    broadcast(room, now);
+  }
+}
+
 function onLeave(conn, now) {
   leave(conn, now);
   try {
@@ -694,6 +820,8 @@ function handleMessage(conn, message, now) {
     onReady(conn, message, now);
   } else if (message.type === "transferHost") {
     onTransferHost(conn, message, now);
+  } else if (message.type === "kick") {
+    onKick(conn, message, now);
   } else if (message.type === "settings") {
     onSettings(conn, message, now);
   } else if (message.type === "restart" || message.type === "start") {
@@ -756,8 +884,8 @@ export async function startServer({
       handleMessage(conn, message, Date.now());
     });
     ws.on("close", () => {
-      serverLog("ws-close", { you: conn.you, room: conn.room?.id });
-      leave(conn, Date.now());
+      serverLog("ws-close", { you: conn.you, room: conn.room?.code });
+      leave(conn, Date.now(), "hold");
     });
   });
 
