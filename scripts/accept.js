@@ -468,6 +468,11 @@ async function protocol() {
 
     const player = await connect(`ws://127.0.0.1:${server.port}`);
     sockets.push(player);
+    player.send({ type: "ping", t: 12345 });
+    const pong = await until(player, (message) => message.type === "pong", 2000);
+    assert.equal(pong.t, 12345);
+    assert.equal(typeof pong.serverNow, "number");
+
     player.send({ type: "create", nick: "Ty", zone: false, fillBots: true });
     const welcome = await player.next();
     assert.equal(welcome.type, "welcome");

@@ -803,6 +803,14 @@ function handleMessage(conn, message, now) {
     serverLog("ws-bad", { you: conn.you });
     return;
   }
+  if (message.type === "ping") {
+    send(conn, {
+      type: "pong",
+      t: typeof message.t === "number" ? message.t : null,
+      serverNow: now,
+    });
+    return;
+  }
   if (message.type !== "input") {
     serverLog("ws-message", {
       type: message.type ?? "?",
@@ -857,7 +865,10 @@ export async function startServer({
     response.writeHead(404, { "Access-Control-Allow-Origin": "*" });
     response.end();
   });
-  const wss = new WebSocketServer({ server: httpServer });
+  const wss = new WebSocketServer({
+    server: httpServer,
+    perMessageDeflate: false,
+  });
 
   wss.on("error", () => {
     // Błąd nasłuchu obsługuje httpServer.
@@ -873,6 +884,11 @@ export async function startServer({
       pendingAction: null,
     };
     serverLog("ws-open", { ip: request.socket?.remoteAddress });
+    try {
+      ws._socket?.setNoDelay?.(true);
+    } catch {
+      // Starsze gniazdo bez setNoDelay i tak działa.
+    }
     ws.on("message", (raw) => {
       let message;
       try {
