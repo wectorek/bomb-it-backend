@@ -98,9 +98,16 @@ fi
 
 if [[ "\$PKG" == "apt-get" ]]; then
   apt-get update -y
-  apt-get install -y git curl
+  apt-get install -y git
+  if ! command -v curl >/dev/null 2>&1; then
+    apt-get install -y curl
+  fi
 else
-  \$PKG install -y git curl
+  # AL2023 ma curl-minimal. Pełny pakiet curl konflikuje z nim i wywala cały start.
+  \$PKG install -y git
+  if ! command -v curl >/dev/null 2>&1; then
+    \$PKG install -y curl-minimal || \$PKG install -y curl --allowerasing
+  fi
 fi
 
 install_node() {
@@ -118,7 +125,25 @@ install_node() {
   \$PKG install -y nodejs
 }
 
+ensure_node_on_path() {
+  if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+    return
+  fi
+  for ver in 22 24 20; do
+    if [[ -x "/usr/bin/node-\${ver}" ]]; then
+      ln -sfn "/usr/bin/node-\${ver}" /usr/local/bin/node
+      if [[ -x "/usr/bin/npm-\${ver}" ]]; then
+        ln -sfn "/usr/bin/npm-\${ver}" /usr/local/bin/npm
+      fi
+      export PATH="/usr/local/bin:\$PATH"
+      return
+    fi
+  done
+}
+
 install_node
+ensure_node_on_path
+hash -r
 node -v
 npm -v
 NODE_MAJOR=\$(node -p "process.versions.node.split('.')[0]")
