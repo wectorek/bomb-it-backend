@@ -1,7 +1,7 @@
 import { renderBorder } from "./border.js";
 import { BOMB_RANGE, BOT_ENGAGE_DISTANCE } from "./config.js";
 import { getExplosionCells, getGrenadeTarget, isBombAt, isInExplosion } from "./bomb.js";
-import { renderWall, checkCollision } from "./maze.js";
+import { checkCollision } from "./maze.js";
 import { isHazardPosition, isZoneThreat } from "./modes.js";
 import { facingFromDirection } from "./playerMovement.js";
 
@@ -117,16 +117,6 @@ function filterHazardMoves(position, openDirections, hazardInfo, random) {
     (dir) => !cellIsRisky(step(position, dir), hazardInfo, random),
   );
   return safe.length > 0 ? safe : openDirections;
-}
-
-export function pickOpenDirection(position, walls, borders, bomb, random, hazardInfo = null) {
-  const roll = requireRandom(random);
-  let openDirections = getOpenDirections(position, walls, borders, bomb);
-  openDirections = filterHazardMoves(position, openDirections, hazardInfo, roll);
-  if (openDirections.length === 0) {
-    return null;
-  }
-  return openDirections[Math.floor(roll() * openDirections.length)];
 }
 
 export function nextBotMove(
@@ -389,29 +379,4 @@ export function nextBotTurn(
     position: step(position, currentDirection),
     direction: currentDirection,
   };
-}
-
-export function pickEmptyPosition(size, walls, borders, blocked = [], random) {
-  const roll = requireRandom(random);
-  const emptyCells = [];
-
-  for (let row = 0; row < size; row += 1) {
-    for (let col = 0; col < size; col += 1) {
-      const taken = blocked.some((cell) => cell.row === row && cell.col === col);
-      if (
-        taken ||
-        renderWall(row, col, walls) ||
-        renderBorder(row, col, borders)
-      ) {
-        continue;
-      }
-      emptyCells.push({ row, col });
-    }
-  }
-
-  if (emptyCells.length === 0) {
-    return null;
-  }
-
-  return emptyCells[Math.floor(roll() * emptyCells.length)];
 }

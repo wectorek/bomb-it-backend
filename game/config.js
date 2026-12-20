@@ -7,7 +7,6 @@ export const PLAYER_MOVE_INTERVAL_MS = BOT_MOVE_INTERVAL_MS;
 export const BOARD_SIZE = 15;
 export const BOT_COUNT = 3;
 export const SEAT_COUNT = BOT_COUNT + 1;
-export const BOT_COLORS = ["red", "green", "purple"];
 export const SEAT_COLORS = ["blue", "red", "green", "purple"];
 export const GAME_TICK_MS = 50;
 
@@ -28,8 +27,6 @@ export const NEGATIVE_BONUS_CHANCE = 0.2;
 export const SPEED_MULTIPLIER = 0.6;
 export const SLOW_MULTIPLIER = 1.6;
 export const RANGE_BONUS = 2;
-export const BONUSES_DESTROYED_BY_EXPLOSION = false;
-export const BONUS_LIFETIME_MS = null;
 export const FREEZE_DURATION_MS = 3000;
 
 export const GRENADE_THROW_DISTANCE = 2;

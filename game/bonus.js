@@ -1,12 +1,4 @@
-import {
-  BOMB_RANGE,
-  BONUS_DURATION_MS,
-  BONUS_LIFETIME_MS,
-  BONUSES_DESTROYED_BY_EXPLOSION,
-  FREEZE_DURATION_MS,
-  NEGATIVE_BONUS_CHANCE,
-  RANGE_BONUS,
-} from "./config.js";
+import { BOMB_RANGE, NEGATIVE_BONUS_CHANCE } from "./config.js";
 import { DEFAULT_SETTINGS } from "./settings.js";
 
 export const POSITIVE_BONUS_TYPES = ["immunity", "speed", "range", "grenade"];
@@ -46,10 +38,6 @@ if (!(NEGATIVE_BONUS_CHANCE < 1 - NEGATIVE_BONUS_CHANCE)) {
   );
 }
 
-function sameCell(a, b) {
-  return a.row === b.row && a.col === b.col;
-}
-
 export function isNegativeBonus(type) {
   return NEGATIVE_BONUS_TYPES.includes(type);
 }
@@ -85,7 +73,6 @@ export function bonusToastText(type, actorName) {
 export function spawnBonusesFromWalls(
   destroyedWalls,
   random,
-  now,
   settings = DEFAULT_SETTINGS,
 ) {
   if (typeof random !== "function") {
@@ -102,42 +89,14 @@ export function spawnBonusesFromWalls(
     if (!type) {
       continue;
     }
-    const bonus = {
+    spawned.push({
       row: wall.row,
       col: wall.col,
       type,
-    };
-
-    if (BONUS_LIFETIME_MS != null) {
-      bonus.expiresAt = now + BONUS_LIFETIME_MS;
-    }
-
-    spawned.push(bonus);
+    });
   }
 
   return spawned;
-}
-
-export function survivingBonuses(bonuses, cells) {
-  if (!BONUSES_DESTROYED_BY_EXPLOSION || bonuses.length === 0) {
-    return bonuses;
-  }
-
-  const next = bonuses.filter(
-    (bonus) => !cells.some((cell) => sameCell(bonus, cell)),
-  );
-  return next.length === bonuses.length ? bonuses : next;
-}
-
-export function pruneBonuses(bonuses, now) {
-  if (BONUS_LIFETIME_MS == null || bonuses.length === 0) {
-    return bonuses;
-  }
-
-  const next = bonuses.filter(
-    (bonus) => bonus.expiresAt == null || bonus.expiresAt > now,
-  );
-  return next.length === bonuses.length ? bonuses : next;
 }
 
 function withCollectedStat(actor, type) {

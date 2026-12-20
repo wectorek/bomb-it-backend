@@ -159,17 +159,9 @@ function recordSessionResults(room, state) {
     return;
   }
   room.sessionWins ??= {};
-  room.sessionScores ??= {};
-  const mode = state.modeEffective ?? "classic";
   for (const [id, result] of Object.entries(state.outcomes)) {
     if (result === "win") {
       room.sessionWins[id] = (room.sessionWins[id] ?? 0) + 1;
-    }
-  }
-  if (mode === "hill") {
-    for (const actor of state.actors ?? []) {
-      room.sessionScores[actor.id] =
-        (room.sessionScores[actor.id] ?? 0) + (actor.score ?? 0);
     }
   }
 }
@@ -444,12 +436,6 @@ function beginMatch(room, now) {
     seed: hashSeed(`${room.code}:${room.round}:${now}`),
     now,
   });
-  room.roster = room.state.actors.map((actor) => ({
-    id: actor.id,
-    kind: actor.kind,
-    name: actor.name,
-    color: actor.color,
-  }));
   for (const conn of room.conns) {
     conn.pendingAction = null;
     conn.lastSeq = 0;
@@ -624,7 +610,6 @@ function onCreate(conn, message, now) {
     hostId: null,
     ready: new Set(),
     nextSeat: 1,
-    roster: null,
     state: null,
     conns: [],
     timer: null,
@@ -815,7 +800,7 @@ function handleMessage(conn, message, now) {
     serverLog("ws-message", {
       type: message.type ?? "?",
       you: conn.you,
-      room: conn.room?.id,
+      room: conn.room?.code,
     });
   }
   if (message.type === "create") {

@@ -4,13 +4,10 @@ import {
   BOARD_SIZE,
   BOT_MOVE_INTERVAL_MS,
   PLAYER_MOVE_INTERVAL_MS,
-  SLOW_MULTIPLIER,
-  SPEED_MULTIPLIER,
   STARTING_LIVES,
 } from "./config.js";
 import { renderWall } from "./maze.js";
 import { DEFAULT_SETTINGS } from "./settings.js";
-import { soloStatus } from "./status.js";
 
 export const PLAYER_START = { row: 1, col: 8 };
 
@@ -286,15 +283,6 @@ export function creditCombatStats(
       },
     };
   });
-}
-
-export function computeGameStatus(actors) {
-  const humans = actors.filter((actor) => actor.kind === "player");
-  const bots = actors.filter((actor) => actor.kind === "bot");
-  if (humans.length !== 1) {
-    return "playing";
-  }
-  return soloStatus(humans[0], bots);
 }
 
 export function boardAnchor() {

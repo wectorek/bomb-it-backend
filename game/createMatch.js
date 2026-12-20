@@ -10,12 +10,7 @@ import { createMapBorder } from "./border.js";
 import { BOARD_SIZE, SEAT_COLORS, SEAT_COUNT } from "./config.js";
 import { generateMaze } from "./maze.js";
 import { createRandom } from "./rng.js";
-import {
-  COUNTDOWN_MS,
-  effectiveMode,
-  hillCells,
-  teamForSeatIndex,
-} from "./modes.js";
+import { COUNTDOWN_MS } from "./modes.js";
 import { normalizeSettings } from "./settings.js";
 
 export function createMatch({
@@ -74,16 +69,10 @@ export function createMatch({
   }
 
   const borders = createMapBorder(BOARD_SIZE);
-  const walls = generateMaze(
-    BOARD_SIZE,
-    boardAnchor(),
-    random,
-    1,
-    settings.wallDensity,
-  );
+  const walls = generateMaze(BOARD_SIZE, boardAnchor(), random, 1);
   const positions = pickSpawnPositions(walls, borders, seats.length, PLAYER_START);
-  const actors = seats.map((seat, index) => {
-    const actor = createActor({
+  const actors = seats.map((seat, index) =>
+    createActor({
       id: seat.id,
       kind: seat.kind,
       color: seat.color,
@@ -91,10 +80,8 @@ export function createMatch({
       position: positions[index] ?? null,
       facing: "down",
       nextMoveAt: 0,
-    });
-    actor.score = 0;
-    return actor;
-  });
+    }),
+  );
 
   const countdownUntil = now > 0 ? now + COUNTDOWN_MS : null;
   for (const actor of actors) {
@@ -108,13 +95,6 @@ export function createMatch({
         : now;
   }
 
-  const modeEffective = effectiveMode(settings.mode, actors.length);
-  if (modeEffective === "teams") {
-    for (let index = 0; index < actors.length; index += 1) {
-      actors[index].team = teamForSeatIndex(index);
-    }
-  }
-
   const finaleAfterSec = settings.finaleAfterSec ?? 0;
   const finaleStartsAt =
     finaleAfterSec > 0
@@ -126,11 +106,8 @@ export function createMatch({
     outcomes: {},
     startedAt: now,
     countdownUntil,
-    modeEffective,
-    modeRequested: settings.mode ?? "classic",
+    modeEffective: "classic",
     finaleStartsAt,
-    hillCells: modeEffective === "hill" ? hillCells(BOARD_SIZE) : null,
-    hillTickSince: {},
     rng: box.state,
     nextId: 1,
     settings,

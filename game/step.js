@@ -9,10 +9,8 @@ import {
   collectBonuses,
   expireActorEffects,
   hasEffect,
-  pruneBonuses,
   rangeFor,
   spawnBonusesFromWalls,
-  survivingBonuses,
 } from "./bonus.js";
 import { damageFor } from "./bonus.js";
 import {
@@ -38,13 +36,9 @@ import {
   facingFromDirection,
   isPlayerStepBlocked,
 } from "./playerMovement.js";
-import {
-  isFrozen,
-  judgeMatch,
-  tickHillScoring,
-  zoneCellMs,
-} from "./modes.js";
+import { isFrozen, zoneCellMs } from "./modes.js";
 import { createRandom } from "./rng.js";
+import { judge } from "./status.js";
 import { applyZoneDamage, safeHalf } from "./zone.js";
 
 const FINALE_DROP_FALL_MS = 1200;
@@ -309,17 +303,15 @@ function explodeOne(state, bomb, random) {
     shape: state.finale ? "square" : bomb.shape === "bomb" ? "bomb" : "cross",
   });
 
-  const kept = survivingBonuses(state.bonuses, outcome.cells);
   const spawned = spawnBonusesFromWalls(
     outcome.destroyedWalls,
     random,
-    at,
     state.settings,
   ).map(
     (bonus) => ({ ...bonus, id: takeId(state) }),
   );
   state.bonuses =
-    spawned.length === 0 && kept === state.bonuses ? kept : [...kept, ...spawned];
+    spawned.length === 0 ? state.bonuses : [...state.bonuses, ...spawned];
   state.walls = outcome.walls;
   state.actors = outcome.actors;
 
@@ -492,21 +484,13 @@ export function step(state, inputs = [], now) {
     next.settings,
   );
   next.actors = pickup.actors;
-  next.bonuses = pruneBonuses(pickup.bonuses, now);
+  next.bonuses = pickup.bonuses;
   for (const item of pickup.collected) {
     next.toasts.push({
       id: item.id,
       text: bonusToastText(item.type, item.actorName),
       until: now + TOAST_MS,
     });
-  }
-
-  if (next.modeEffective === "hill") {
-    const hill = tickHillScoring(next, now);
-    if (hill) {
-      next.actors = hill.actors;
-      next.hillTickSince = hill.hillTickSince;
-    }
   }
 
   if (next.zone) {
@@ -547,13 +531,10 @@ export function step(state, inputs = [], now) {
     runFinaleDrops(next, now, random);
   }
 
-  const outcome = judgeMatch(next, now);
+  const outcome = judge(next.actors);
   if (outcome.status !== "playing") {
     next.status = outcome.status;
     next.outcomes = outcome.outcomes;
-    if (outcome.winningTeam != null) {
-      next.winningTeam = outcome.winningTeam;
-    }
   }
 
   next.rng = rng.state;

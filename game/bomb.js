@@ -87,8 +87,7 @@ export function getGrenadeTarget(
     return null;
   }
 
-  const distances =
-    GRENADE_THROW_DISTANCE === 1 ? [1] : [GRENADE_THROW_DISTANCE, 1];
+  const distances = [GRENADE_THROW_DISTANCE, 1];
 
   for (const distance of distances) {
     const cell = {
