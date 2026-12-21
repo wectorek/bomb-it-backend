@@ -27,3 +27,5 @@ export function hashSeed(text) {
   }
   return hash >>> 0;
 }
+
+console.log("67")
