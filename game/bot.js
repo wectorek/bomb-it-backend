@@ -12,6 +12,9 @@ const DIRECTIONS = [
   { row: 0, col: 1 },
 ];
 
+// Tymczasowo: boty poruszają się tylko w lewo i w prawo.
+const BOT_MOVE_DIRECTIONS = DIRECTIONS.filter((direction) => direction.row === 0);
+
 function sameDirection(a, b) {
   return Boolean(a && b && a.row === b.row && a.col === b.col);
 }
@@ -32,7 +35,7 @@ function step(position, direction) {
 }
 
 export function getOpenDirections(position, walls, borders, bomb) {
-  return DIRECTIONS.filter(
+  return BOT_MOVE_DIRECTIONS.filter(
     (direction) => !isBlocked(step(position, direction), walls, borders, bomb),
   );
 }
