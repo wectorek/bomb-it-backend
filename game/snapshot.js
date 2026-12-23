@@ -18,6 +18,7 @@ function actorView(actor, now, settings) {
     lives: actor.lives,
     alive: actor.alive,
     moveIntervalMs: moveIntervalFor(actor, now, settings),
+    movedAt: actor.movedAt ?? 0,
     effects: effectsForView(actor, now),
     stats: {
       wallsDestroyed: actor.stats?.wallsDestroyed ?? 0,

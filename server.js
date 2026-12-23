@@ -356,6 +356,7 @@ function broadcast(room, now) {
       settings: room.settings,
       sessionWins: extras.sessionWins,
       sessionScores: extras.sessionScores,
+      lastSeq: conn.lastSeq,
     });
   }
 }

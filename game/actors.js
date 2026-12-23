@@ -220,6 +220,7 @@ export function createActor({
     effects: {},
     stats: initialStats(),
     nextMoveAt,
+    movedAt: 0,
   };
 }
 

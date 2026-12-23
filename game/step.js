@@ -194,6 +194,7 @@ function applyHuman(state, actorId, input, now) {
   state.actors = updateActor(state.actors, actorId, {
     position: nextCell,
     nextMoveAt: now + stepDelay(state, actor, nextCell, now),
+    movedAt: now,
   });
 }
 
@@ -263,6 +264,7 @@ function applyBot(state, actorId, now, random) {
       ? { row: turn.direction.row, col: turn.direction.col }
       : null,
     nextMoveAt: now + stepDelay(state, actor, turn.position, now),
+    movedAt: now,
   };
   if (effects) {
     patch.effects = effects;
