@@ -181,6 +181,15 @@ export function pickSpawnPositions(
   const chosen = [];
   for (let index = 0; index < count; index += 1) {
     const corner = corners[Math.min(index, corners.length - 1)];
+    const cornerFree =
+      isCorridor(corner.row, corner.col, size, walls, borders) &&
+      !chosen.some(
+        (other) => other.row === corner.row && other.col === corner.col,
+      );
+    if (cornerFree) {
+      chosen.push({ row: corner.row, col: corner.col });
+      continue;
+    }
     const cell = chooseNearCorner(
       corner,
       corridors,

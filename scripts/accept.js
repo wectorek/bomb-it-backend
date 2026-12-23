@@ -132,6 +132,24 @@ function stepIsRepeatable() {
   assert.notEqual(left.status, undefined);
 }
 
+function spawnsAreInCorners() {
+  const corners = new Set(["1,1", "1,13", "13,1", "13,13"]);
+  for (let seed = 1; seed <= 40; seed += 1) {
+    const state = solo(seed);
+    const seen = new Set();
+    for (const actor of state.actors) {
+      const key = `${actor.position.row},${actor.position.col}`;
+      assert.equal(
+        corners.has(key),
+        true,
+        `seed ${seed}: ${actor.id} nie stoi w rogu (${key})`,
+      );
+      assert.equal(seen.has(key), false, `seed ${seed}: dwa starty na ${key}`);
+      seen.add(key);
+    }
+  }
+}
+
 function botsWalk() {
   let state = solo(1);
   const start = state.actors
@@ -625,6 +643,7 @@ async function protocol() {
 rulesArePure();
 sameMatchTwice();
 stepIsRepeatable();
+spawnsAreInCorners();
 botsWalk();
 defaultMatchHasNoHedges();
 bombHedgeAndBonus();
