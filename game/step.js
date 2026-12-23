@@ -318,7 +318,7 @@ function explodeOne(state, bomb, random) {
   state.actors = outcome.actors;
 
   for (const wall of outcome.destroyedWalls) {
-    if (wall.type === "hedge") {
+    if (wall.type === "hedge" && state.settings?.hedge === true) {
       state.hedges.push({
         row: wall.row,
         col: wall.col,

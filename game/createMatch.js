@@ -69,7 +69,13 @@ export function createMatch({
   }
 
   const borders = createMapBorder(BOARD_SIZE);
-  const walls = generateMaze(BOARD_SIZE, boardAnchor(), random, 1);
+  const walls = generateMaze(
+    BOARD_SIZE,
+    boardAnchor(),
+    random,
+    1,
+    settings.hedge === true,
+  );
   const positions = pickSpawnPositions(walls, borders, seats.length, PLAYER_START);
   const actors = seats.map((seat, index) =>
     createActor({

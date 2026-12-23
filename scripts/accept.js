@@ -150,8 +150,18 @@ function botsWalk() {
   assert.equal(moved, true, "boty nie ruszyły się w 3 s");
 }
 
+function defaultMatchHasNoHedges() {
+  const state = solo(1);
+  assert.equal(state.settings.hedge, false);
+  assert.equal(
+    state.walls.some((wall) => wall.type === "hedge"),
+    false,
+    "domyślny mecz nie powinien mieć żywopłotu",
+  );
+}
+
 function bombHedgeAndBonus() {
-  const staged = freezeBots(solo(1));
+  const staged = freezeBots(solo(1, { settings: { hedge: true } }));
   const spot = findHedgeSpot(staged);
   assert.ok(spot, "brak żywopłotu z wolnym sąsiednim polem");
   const player = getActor(staged.actors, "p1");
@@ -187,6 +197,24 @@ function bombHedgeAndBonus() {
   assert.equal(hedgeAt(early, spot.hedge), false);
   const grown = step(blown, [], BOMB_TIMER_MS + HEDGE_REGROW_MS);
   assert.equal(hedgeAt(grown, spot.hedge), true);
+
+  const custom = freezeBots(solo(1, { settings: { hedge: true, hedgeRegrowSec: 3 } }));
+  const customSpot = findHedgeSpot(custom);
+  assert.ok(customSpot, "brak żywopłotu przy własnym czasie odradzania");
+  const customPlayer = getActor(custom.actors, "p1");
+  customPlayer.position = { ...customSpot.spot };
+  customPlayer.lives = 3;
+  const customPlanted = step(
+    custom,
+    [{ actorId: "p1", direction: null, action: "bomb" }],
+    0,
+  );
+  const customBlown = step(customPlanted, [], BOMB_TIMER_MS);
+  assert.equal(hedgeAt(customBlown, customSpot.hedge), false);
+  const customEarly = step(customBlown, [], BOMB_TIMER_MS + 3000 - 1);
+  assert.equal(hedgeAt(customEarly, customSpot.hedge), false);
+  const customGrown = step(customBlown, [], BOMB_TIMER_MS + 3000);
+  assert.equal(hedgeAt(customGrown, customSpot.hedge), true);
 
   const withBonus = solo(2);
   const standing = getActor(withBonus.actors, "p1");
@@ -486,6 +514,11 @@ async function protocol() {
     );
     assert.equal(opened.actors.length, 4);
     assert.equal(opened.you, "p1");
+    assert.equal(opened.settings?.hedge, false);
+    assert.equal(
+      opened.walls.some((wall) => wall.type === "hedge"),
+      false,
+    );
     const knownBombs = new Set(opened.bombs.map((bomb) => bomb.id));
 
     const other = await connect(`ws://127.0.0.1:${server.port}`);
@@ -593,6 +626,7 @@ rulesArePure();
 sameMatchTwice();
 stepIsRepeatable();
 botsWalk();
+defaultMatchHasNoHedges();
 bombHedgeAndBonus();
 grenadeTimesOut();
 statusLeavesPlaying();

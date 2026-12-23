@@ -21,7 +21,7 @@ function alignToLattice(value, min) {
   return value - ((value - min) % 2);
 }
 
-function wallType(random) {
+function wallType(random, hedges) {
   const roll = random();
   if (roll < SOLID_WALL_CHANCE) {
     return "solid";
@@ -32,13 +32,13 @@ function wallType(random) {
     return "bonus";
   }
   const hedgeCut = bonusCut + (1 - bonusCut) * HEDGE_WALL_CHANCE;
-  if (roll < hedgeCut) {
+  if (hedges && roll < hedgeCut) {
     return "hedge";
   }
   return "destructible";
 }
 
-export function generateMaze(size, start, random, inset = 1) {
+export function generateMaze(size, start, random, inset = 1, hedges = false) {
   if (typeof random !== "function") {
     throw new Error("generateMaze wymaga generatora random");
   }
@@ -87,7 +87,7 @@ export function generateMaze(size, start, random, inset = 1) {
 
   return [...walls].map((key) => {
     const [row, col] = key.split(",").map(Number);
-    const type = wallType(random);
+    const type = wallType(random, hedges === true);
     return { row, col, type };
   });
 }
