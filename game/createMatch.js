@@ -7,7 +7,7 @@ import {
   PLAYER_START,
 } from "./actors.js";
 import { createMapBorder } from "./border.js";
-import { BOARD_SIZE, SEAT_COLORS, SEAT_COUNT } from "./config.js";
+import { BOARD_SIZE, SEAT_COLORS, SEAT_COUNT, cleanSkin } from "./config.js";
 import { generateMaze } from "./maze.js";
 import { createRandom } from "./rng.js";
 import { COUNTDOWN_MS } from "./modes.js";
@@ -34,6 +34,7 @@ export function createMatch({
     kind: human.kind === "bot" ? "bot" : "player",
     name: human.name ?? null,
     color: human.color ?? null,
+    skin: cleanSkin(human.skin, now),
   }));
 
   if (fillBots) {
@@ -50,6 +51,7 @@ export function createMatch({
         kind: "bot",
         name: null,
         color: null,
+        skin: null,
       });
       number += 1;
     }
@@ -83,6 +85,7 @@ export function createMatch({
       kind: seat.kind,
       color: seat.color,
       name: seat.name,
+      skin: seat.kind === "player" ? seat.skin : null,
       position: positions[index] ?? null,
       facing: "down",
       nextMoveAt: 0,

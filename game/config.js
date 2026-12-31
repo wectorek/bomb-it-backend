@@ -8,6 +8,11 @@ export const BOARD_SIZE = 15;
 export const BOT_COUNT = 3;
 export const SEAT_COUNT = BOT_COUNT + 1;
 export const SEAT_COLORS = ["blue", "red", "green", "purple"];
+export const CHRISTMAS_ENDS_AT = Date.parse("2027-01-08T00:00:00+01:00");
+
+export function cleanSkin(skin, now) {
+  return skin === "christmas" && now < CHRISTMAS_ENDS_AT ? "christmas" : null;
+}
 export const GAME_TICK_MS = 50;
 
 // Ułamek niszczalnych bloków, z których wypada bonus.

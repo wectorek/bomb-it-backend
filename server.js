@@ -14,6 +14,7 @@ import {
   SEAT_COLORS,
   SEAT_COUNT,
   STARTING_LIVES,
+  cleanSkin,
 } from "./game/config.js";
 import { hashSeed } from "./game/rng.js";
 import { snapshot } from "./game/snapshot.js";
@@ -319,6 +320,7 @@ function lobbySnapshot(room, you, now) {
       id: seat.id,
       kind: "player",
       color: seat.color,
+      skin: cleanSkin(seat.skin, now),
       name: seat.name,
       position: null,
       facing: "down",
@@ -425,6 +427,7 @@ function beginMatch(room, now) {
     kind: "player",
     name: seat.name,
     color: seat.color,
+    skin: cleanSkin(seat.skin, now),
   }));
   room.ready.clear();
   room.round += 1;
@@ -449,7 +452,7 @@ function beginMatch(room, now) {
   broadcast(room, now);
 }
 
-function addHuman(room, name, wanted) {
+function addHuman(room, name, wanted, skin = null) {
   if (room.seats.length >= SEAT_COUNT) {
     return null;
   }
@@ -462,6 +465,7 @@ function addHuman(room, name, wanted) {
     id: `p${room.nextSeat}`,
     name,
     color,
+    skin: cleanSkin(skin, Date.now()),
     token: makeToken(),
     awayUntil: null,
     awayTimer: null,
@@ -480,7 +484,7 @@ function humansOf(room) {
   return room.seats.map((seat) => ({ id: seat.id, name: seat.name }));
 }
 
-function claimYou(room, nick) {
+function claimYou(room, nick, color, skin) {
   const away = new Set(
     room.seats.filter((seat) => seat.awayUntil).map((seat) => seat.id),
   );
@@ -495,7 +499,7 @@ function claimYou(room, nick) {
   if (existing) {
     return existing.id;
   }
-  return addHuman(room, nick)?.id ?? null;
+  return addHuman(room, nick, color, skin)?.id ?? null;
 }
 
 // Gracz, który wyszedł, znika z pokoju i z planszy. Host przechodzi na losowego gracza.
@@ -620,7 +624,12 @@ function onCreate(conn, message, now) {
     sessionScores: {},
   };
   rooms.set(code, room);
-  const seat = addHuman(room, cleanNick(message.nick), message.color);
+  const seat = addHuman(
+    room,
+    cleanNick(message.nick),
+    message.color,
+    message.skin,
+  );
   room.hostId = seat.id;
   bind(room, conn, seat.id);
   welcome(conn);
@@ -652,7 +661,12 @@ function onJoin(conn, message, now) {
     broadcast(room, now);
     return;
   }
-  const you = claimYou(room, cleanNick(message.nick));
+  const you = claimYou(
+    room,
+    cleanNick(message.nick),
+    message.color,
+    message.skin,
+  );
   if (!you) {
     send(conn, { type: "error", message: "Brak wolnego miejsca w tym pokoju." });
     return;

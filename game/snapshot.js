@@ -2,6 +2,7 @@ import { moveIntervalFor } from "./actors.js";
 import { effectsForView } from "./bonus.js";
 import { getExplosionCells } from "./bomb.js";
 import { BOMB_PREVIEW_MS, millisToNextZoneRing, zoneCellMs } from "./modes.js";
+import { cleanSkin } from "./config.js";
 import { viewerStatus } from "./status.js";
 import { safeHalf } from "./zone.js";
 
@@ -11,6 +12,7 @@ function actorView(actor, now, settings) {
     kind: actor.kind,
     color: actor.color,
     name: actor.name,
+    skin: cleanSkin(actor.skin, now),
     position: actor.position
       ? { row: actor.position.row, col: actor.position.col }
       : null,
